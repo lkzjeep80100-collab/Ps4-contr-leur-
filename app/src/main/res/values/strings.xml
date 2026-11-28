@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PS4 Controller</string>
+    <string name="status_init">Initialisation…</string>
+    <string name="status_line">HID : %1$s — PS4 : %2$s</string>
+    <string name="state_ready">prêt</string>
+    <string name="state_not_ready">pas prêt</string>
+    <string name="state_connected">connectée</string>
+    <string name="state_disconnected">non connectée</string>
+    <string name="make_visible">Rendre visible</string>
+    <string name="connect_ps4">Connecter PS4</string>
+</resources>
