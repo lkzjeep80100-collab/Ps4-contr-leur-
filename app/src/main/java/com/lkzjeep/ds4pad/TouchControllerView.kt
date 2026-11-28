@@ -41,11 +41,11 @@ class TouchControllerView(
     }
     private val activeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0x994FC3F7
+        color = 0x994FC3F7.toInt()
     }
     private val knobPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0x88FFFFFF
+        color = 0x88FFFFFF.toInt()
     }
     private val dpadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -53,7 +53,7 @@ class TouchControllerView(
     }
     private val dpadActive = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0x994FC3F7
+        color = 0x994FC3F7.toInt()
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE

@@ -24,6 +24,7 @@ class HidGamepad(private val context: Context, private val listener: Listener) {
         private const val REPORT_SIZE = 78
         private const val SEND_INTERVAL_MS = 8L
         private const val CRC_SEED = 0xA1
+        private const val SUBCLASS_GAMEPAD = 0x08
 
         val DESCRIPTOR: ByteArray = intArrayOf(
             0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0x85, 0x01, 0x75, 0x08, 0x95, 0x0A,
@@ -83,16 +84,15 @@ class HidGamepad(private val context: Context, private val listener: Listener) {
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
             val h = proxy as BluetoothHidDevice
             hid = h
-            h.registerCallback(callback)
             try {
                 val sdp = BluetoothHidDeviceAppSdpSettings(
                     "Wireless Controller",
                     "Sony Interactive Entertainment",
                     "Wireless Controller",
-                    BluetoothHidDevice.SUBCLASS1_GAMEPAD,
+                    SUBCLASS_GAMEPAD,
                     DESCRIPTOR
                 )
-                val ok = h.registerApp(sdp)
+                val ok = h.registerApp(sdp, null, null, executor, callback)
                 handler.post {
                     registering = false
                     if (ok) listener.onHidRegistered(true)
@@ -136,14 +136,6 @@ class HidGamepad(private val context: Context, private val listener: Listener) {
             }
         }
 
-        override fun onAppUnregistered() {
-            handler.post {
-                sending = false
-                hid = null
-                host = null
-                listener.onHidRegistered(false)
-            }
-        }
     }
 
     fun register() {
@@ -219,57 +211,62 @@ class HidGamepad(private val context: Context, private val listener: Listener) {
         val report = synchronized(lock) { buildReport(pending) }
         crc.reset()
         crc.update(CRC_SEED.toByte().toInt())
-        crc.update(report, 0, REPORT_SIZE - 4)
+        crc.update(REPORT_ID)
+        crc.update(report, 0, REPORT_SIZE - 5)
         val v = crc.value
-        report[REPORT_SIZE - 4] = (v and 0xFF).toByte()
-        report[REPORT_SIZE - 3] = ((v shr 8) and 0xFF).toByte()
-        report[REPORT_SIZE - 2] = ((v shr 16) and 0xFF).toByte()
-        report[REPORT_SIZE - 1] = ((v shr 24) and 0xFF).toByte()
+        report[REPORT_SIZE - 5] = (v and 0xFF).toByte()
+        report[REPORT_SIZE - 4] = ((v shr 8) and 0xFF).toByte()
+        report[REPORT_SIZE - 3] = ((v shr 16) and 0xFF).toByte()
+        report[REPORT_SIZE - 2] = ((v shr 24) and 0xFF).toByte()
         try {
-            h.sendInputReport(d, REPORT_ID, report)
+            h.sendReport(d, REPORT_ID, report)
         } catch (_: Exception) {
         }
     }
 
     private fun buildReport(s: ControllerState): ByteArray {
-        val b = ByteArray(REPORT_SIZE)
-        b[0] = REPORT_ID.toByte()
-        b[3] = s.lx.toByte()
-        b[4] = s.ly.toByte()
-        b[5] = s.rx.toByte()
-        b[6] = s.ry.toByte()
-        var bits7 = (s.hat and 0x0F)
-        if (s.square) bits7 = bits7 or 0x10
-        if (s.cross) bits7 = bits7 or 0x20
-        if (s.circle) bits7 = bits7 or 0x40
-        if (s.triangle) bits7 = bits7 or 0x80
+        val b = ByteArray(REPORT_SIZE - 1)
+        b[2] = s.lx.toByte()
+        b[3] = s.ly.toByte()
+        b[4] = s.rx.toByte()
+        b[5] = s.ry.toByte()
+        var bits6 = (s.hat and 0x0F)
+        if (s.square) bits6 = bits6 or 0x10
+        if (s.cross) bits6 = bits6 or 0x20
+        if (s.circle) bits6 = bits6 or 0x40
+        if (s.triangle) bits6 = bits6 or 0x80
+        b[6] = bits6.toByte()
+        var bits7 = 0
+        if (s.l1) bits7 = bits7 or 0x01
+        if (s.r1) bits7 = bits7 or 0x02
+        if (s.l2 > 0) bits7 = bits7 or 0x04
+        if (s.r2 > 0) bits7 = bits7 or 0x08
+        if (s.share) bits7 = bits7 or 0x10
+        if (s.options) bits7 = bits7 or 0x20
+        if (s.l3) bits7 = bits7 or 0x40
+        if (s.r3) bits7 = bits7 or 0x80
         b[7] = bits7.toByte()
         var bits8 = 0
-        if (s.l1) bits8 = bits8 or 0x01
-        if (s.r1) bits8 = bits8 or 0x02
-        if (s.l2 > 0) bits8 = bits8 or 0x04
-        if (s.r2 > 0) bits8 = bits8 or 0x08
-        if (s.share) bits8 = bits8 or 0x10
-        if (s.options) bits8 = bits8 or 0x20
-        if (s.l3) bits8 = bits8 or 0x40
-        if (s.r3) bits8 = bits8 or 0x80
+        if (s.ps) bits8 = bits8 or 0x01
         b[8] = bits8.toByte()
-        var bits9 = 0
-        if (s.ps) bits9 = bits9 or 0x01
-        b[9] = bits9.toByte()
-        b[10] = s.l2.toByte()
-        b[11] = s.r2.toByte()
+        b[9] = s.l2.toByte()
+        b[10] = s.r2.toByte()
         return b
     }
 
     fun close() {
         sending = false
+        val h = hid
         try {
-            hid?.unregisterApp()
-            hid?.unregisterCallback(callback)
+            h?.unregisterApp()
         } catch (_: Exception) {
         }
-        adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, serviceListener)
+        if (h != null) {
+            try {
+                adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, h)
+            } catch (_: Exception) {
+            }
+        }
         hid = null
         host = null
     }
