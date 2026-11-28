@@ -24,7 +24,7 @@ class HidGamepad(private val context: Context, private val listener: Listener) {
         private const val REPORT_SIZE = 78
         private const val SEND_INTERVAL_MS = 8L
         private const val CRC_SEED = 0xA1
-        private const val SUBCLASS_GAMEPAD = 0x08
+        private const val SUBCLASS_GAMEPAD: Byte = 0x08
 
         val DESCRIPTOR: ByteArray = intArrayOf(
             0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0x85, 0x01, 0x75, 0x08, 0x95, 0x0A,
