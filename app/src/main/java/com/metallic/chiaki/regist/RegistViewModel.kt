@@ -16,5 +16,6 @@ class RegistViewModel: ViewModel()
 		val isPS5 get() = this == PS5
 	}
 
-	val ps4Version = MutableLiveData<ConsoleVersion>(ConsoleVersion.PS5)
+	// This app targets the PS4: preselect it (any PS4 on firmware 8.0 or later).
+	val ps4Version = MutableLiveData<ConsoleVersion>(ConsoleVersion.PS4_GE_8)
 }
