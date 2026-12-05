@@ -22,6 +22,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Don't install the deprecated 'tools' package (removed from the repository,
+          # which makes the action fail); we install exactly what we need below.
+          packages: ''
 
       - name: Install NDK and CMake
         run: |
